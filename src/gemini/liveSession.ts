@@ -1,0 +1,132 @@
+import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from '@google/genai';
+import type { GeminiVoice } from '../config.js';
+
+export interface GeminiLiveOptions {
+  apiKey: string;
+  model: string;
+  voice: GeminiVoice;
+  systemInstruction: string;
+  onAudio: (pcm24kMono: Buffer) => void;
+  onInterrupted: () => void;
+  onClose?: (reason: string) => void;
+  onError?: (error: unknown) => void;
+}
+
+export class GeminiLiveSession {
+  private readonly options: GeminiLiveOptions;
+  private readonly ai: GoogleGenAI;
+  private session: Session | null = null;
+  private closed = false;
+
+  constructor(options: GeminiLiveOptions) {
+    this.options = options;
+    this.ai = new GoogleGenAI({
+      apiKey: options.apiKey,
+      httpOptions: { apiVersion: 'v1beta' },
+    });
+  }
+
+  async connect(): Promise<void> {
+    this.closed = false;
+
+    this.session = await this.ai.live.connect({
+      model: this.options.model,
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: {
+              voiceName: this.options.voice,
+            },
+          },
+        },
+        systemInstruction: {
+          parts: [{ text: this.options.systemInstruction }],
+        },
+      },
+      callbacks: {
+        onopen: () => {
+          console.log(`[Gemini] Connected (${this.options.model}, voice=${this.options.voice})`);
+        },
+        onmessage: (message: LiveServerMessage) => {
+          this.handleMessage(message);
+        },
+        onerror: (event: ErrorEvent) => {
+          console.error('[Gemini] Live session error:', event.message ?? event);
+          this.options.onError?.(event);
+        },
+        onclose: (event: CloseEvent) => {
+          const reason = `code=${event.code} reason=${event.reason || 'none'}`;
+          console.log(`[Gemini] Live session closed (${reason})`);
+          this.session = null;
+          if (!this.closed) {
+            this.closed = true;
+            this.options.onClose?.(reason);
+          }
+        },
+      },
+    });
+  }
+
+  private handleMessage(message: LiveServerMessage): void {
+    const serverContent = message.serverContent;
+    if (!serverContent) return;
+
+    if (serverContent.interrupted) {
+      this.options.onInterrupted();
+      return;
+    }
+
+    const parts = serverContent.modelTurn?.parts;
+    if (!parts) return;
+
+    for (const part of parts) {
+      const inlineData = part.inlineData;
+      if (inlineData?.data && inlineData.mimeType?.startsWith('audio/pcm')) {
+        const pcm24kMono = Buffer.from(inlineData.data, 'base64');
+        this.options.onAudio(pcm24kMono);
+      }
+    }
+  }
+
+  sendAudioPcm16k(pcm16kMono: Buffer): void {
+    if (this.closed || !this.session) return;
+    try {
+      this.session.sendRealtimeInput({
+        audio: {
+          data: pcm16kMono.toString('base64'),
+          mimeType: 'audio/pcm;rate=16000',
+        },
+      });
+    } catch (err) {
+      console.error('[Gemini] Failed to send audio chunk:', err);
+    }
+  }
+
+  sendText(text: string): void {
+    if (this.closed || !this.session) return;
+    try {
+      this.session.sendClientContent({
+        turns: [{ role: 'user', parts: [{ text }] }],
+        turnComplete: true,
+      });
+    } catch (err) {
+      console.error('[Gemini] Failed to send text turn:', err);
+    }
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      this.session?.close();
+    } catch {
+      // ignore close errors
+    }
+    this.session = null;
+  }
+
+  isOpen(): boolean {
+    return !this.closed && this.session !== null;
+  }
+}
