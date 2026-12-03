@@ -26,6 +26,11 @@ export const commandDefinitions = [
     )
     .addStringOption((opt) =>
       opt.setName('topic').setDescription('今日のテーマ・お題（任意）').setMaxLength(300),
+    )
+    .addBooleanOption((opt) =>
+      opt
+        .setName('interrupt')
+        .setDescription('人の発話で AI の発話を中断するか（既定: false / 最後まで言い切る）'),
     ),
 
   new SlashCommandBuilder()

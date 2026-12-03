@@ -45,6 +45,8 @@ async function handleJoin(interaction: ChatInputCommandInteraction): Promise<voi
   const voice =
     (interaction.options.getString('voice') as GeminiVoice | null) ?? config.defaultVoice;
   const topic = interaction.options.getString('topic') ?? undefined;
+  const allowInterruption =
+    interaction.options.getBoolean('interrupt') ?? config.allowInterruption;
 
   await interaction.deferReply();
 
@@ -61,6 +63,7 @@ async function handleJoin(interaction: ChatInputCommandInteraction): Promise<voi
     mode,
     voice,
     topic,
+    allowInterruption,
     onDestroy: () => {
       if (bridges.get(guildId) === bridge) {
         bridges.delete(guildId);
@@ -77,7 +80,8 @@ async function handleJoin(interaction: ChatInputCommandInteraction): Promise<voi
       [
         `🎙️ **${voiceChannel.name}** に参加しました！`,
         `- **モード**: ${MODE_PRESETS[mode].label} (\`${mode}\`)`,
-        `- **声**: \`${voice}\`${topicLine}`,
+        `- **声**: \`${voice}\``,
+        `- **割り込み中断**: ${allowInterruption ? 'ON（人の発話で中断）' : 'OFF（最後まで言い切る）'}${topicLine}`,
         '話しかけるか、`/say` でカンペを送ってみてください。',
       ].join('\n'),
     );
@@ -210,6 +214,7 @@ async function handleInteraction(interaction: ChatInputCommandInteraction): Prom
           `📡 **接続中**: ${state.channelName}`,
           `- **モード**: ${MODE_PRESETS[state.mode].label} (\`${state.mode}\`)`,
           `- **声**: \`${state.voice}\``,
+          `- **割り込み中断**: ${state.allowInterruption ? 'ON' : 'OFF'}`,
           `- **聞き取り**: ${state.muted ? '一時停止中 (muted)' : '有効'}`,
           `- **経過時間**: 約 ${elapsedMin} 分`,
           ...(state.topic ? [`- **テーマ**: ${state.topic}`] : []),

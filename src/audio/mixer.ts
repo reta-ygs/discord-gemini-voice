@@ -5,18 +5,20 @@ const FRAME_INTERVAL_MS = 20;
 const FRAME_BYTES_16K_MONO = 640;
 // Cap per-user buffer to 200ms to prevent latency buildup
 const MAX_USER_BUFFER_BYTES = FRAME_BYTES_16K_MONO * 10;
-// Send 300ms (15 frames) of trailing silence after speech ends so Gemini's VAD closes the turn cleanly
-const SILENCE_TAIL_FRAMES = 15;
+// Default trailing silence sent after speech ends so Gemini's VAD closes the turn cleanly
+const DEFAULT_SILENCE_TAIL_MS = 1200;
 
 export class MultiSpeakerMixer {
   private readonly userBuffers = new Map<string, Buffer>();
   private readonly onFrame: (pcm16kMono: Buffer) => void;
+  private readonly silenceTailFrames: number;
   private timer: NodeJS.Timeout | null = null;
   private silenceFramesRemaining = 0;
   private muted = false;
 
-  constructor(onFrame: (pcm16kMono: Buffer) => void) {
+  constructor(onFrame: (pcm16kMono: Buffer) => void, silenceTailMs = DEFAULT_SILENCE_TAIL_MS) {
     this.onFrame = onFrame;
+    this.silenceTailFrames = Math.max(1, Math.ceil(silenceTailMs / FRAME_INTERVAL_MS));
   }
 
   start(): void {
@@ -94,7 +96,7 @@ export class MultiSpeakerMixer {
     }
 
     if (activeFrames.length > 0) {
-      this.silenceFramesRemaining = SILENCE_TAIL_FRAMES;
+      this.silenceFramesRemaining = this.silenceTailFrames;
       const mixed = mixInt16Frames(activeFrames, FRAME_BYTES_16K_MONO);
       this.onFrame(mixed);
       return;
