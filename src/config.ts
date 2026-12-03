@@ -98,8 +98,7 @@ export function loadConfig(): AppConfig {
     discordToken,
     discordGuildId: process.env.DISCORD_GUILD_ID?.trim() || undefined,
     geminiApiKey,
-    geminiModel:
-      process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash-native-audio-preview-12-2025',
+    geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-4-live',
     defaultVoice,
     autoLeaveSeconds,
   };
