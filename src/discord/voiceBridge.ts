@@ -30,6 +30,7 @@ export interface VoiceBridgeState {
   mode: BotMode;
   voice: GeminiVoice;
   topic?: string;
+  allowInterruption: boolean;
   muted: boolean;
   connectedAt: Date;
 }
@@ -51,6 +52,7 @@ export class VoiceBridge {
   private mode: BotMode;
   private voice: GeminiVoice;
   private topic?: string;
+  private readonly allowInterruption: boolean;
   private readonly connectedAt = new Date();
 
   constructor(params: {
@@ -59,6 +61,7 @@ export class VoiceBridge {
     mode: BotMode;
     voice: GeminiVoice;
     topic?: string;
+    allowInterruption: boolean;
     onDestroy: () => void;
   }) {
     this.config = params.config;
@@ -66,6 +69,7 @@ export class VoiceBridge {
     this.mode = params.mode;
     this.voice = params.voice;
     this.topic = params.topic;
+    this.allowInterruption = params.allowInterruption;
     this.onDestroy = params.onDestroy;
 
     this.player = createAudioPlayer({
@@ -77,9 +81,12 @@ export class VoiceBridge {
       this.resetOutputStream();
     });
 
-    this.mixer = new MultiSpeakerMixer((pcm16kMono) => {
-      this.gemini?.sendAudioPcm16k(pcm16kMono);
-    });
+    this.mixer = new MultiSpeakerMixer(
+      (pcm16kMono) => {
+        this.gemini?.sendAudioPcm16k(pcm16kMono);
+      },
+      this.config.silenceDurationMs + 200,
+    );
   }
 
   getState(): VoiceBridgeState {
@@ -89,6 +96,7 @@ export class VoiceBridge {
       mode: this.mode,
       voice: this.voice,
       topic: this.topic,
+      allowInterruption: this.allowInterruption,
       muted: this.mixer.isMuted(),
       connectedAt: this.connectedAt,
     };
@@ -134,6 +142,9 @@ export class VoiceBridge {
       model: this.config.geminiModel,
       voice: this.voice,
       systemInstruction: buildSystemInstruction(this.mode, this.topic),
+      allowInterruption: this.allowInterruption,
+      silenceDurationMs: this.config.silenceDurationMs,
+      prefixPaddingMs: this.config.prefixPaddingMs,
       onAudio: (pcm24kMono) => {
         if (this.destroyed) return;
         const pcm48kStereo = mono24kToStereo48k(pcm24kMono);

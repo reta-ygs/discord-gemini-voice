@@ -2,5 +2,18 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "timezone": "Asia/Tokyo",
+  "schedule": [
+    "at any time"
+  ],
+  "packageRules": [
+    {
+      "description": "Constrain opusscript below 0.1.0 because prism-media@1.3.5 (via @discordjs/voice@0.19.2) declares peerOptional opusscript@^0.0.8, causing npm ERESOLVE on ^0.1.0 (PR #6).",
+      "matchPackageNames": [
+        "opusscript"
+      ],
+      "allowedVersions": "<0.1.0"
+    }
   ]
 }

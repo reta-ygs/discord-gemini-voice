@@ -1,4 +1,12 @@
-import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from '@google/genai';
+import {
+  ActivityHandling,
+  EndSensitivity,
+  GoogleGenAI,
+  Modality,
+  StartSensitivity,
+  type LiveServerMessage,
+  type Session,
+} from '@google/genai';
 import type { GeminiVoice } from '../config.js';
 
 export interface GeminiLiveOptions {
@@ -6,6 +14,9 @@ export interface GeminiLiveOptions {
   model: string;
   voice: GeminiVoice;
   systemInstruction: string;
+  allowInterruption: boolean;
+  silenceDurationMs: number;
+  prefixPaddingMs: number;
   onAudio: (pcm24kMono: Buffer) => void;
   onInterrupted: () => void;
   onClose?: (reason: string) => void;
@@ -43,10 +54,24 @@ export class GeminiLiveSession {
         systemInstruction: {
           parts: [{ text: this.options.systemInstruction }],
         },
+        realtimeInputConfig: {
+          activityHandling: this.options.allowInterruption
+            ? ActivityHandling.START_OF_ACTIVITY_INTERRUPTS
+            : ActivityHandling.NO_INTERRUPTION,
+          automaticActivityDetection: {
+            disabled: false,
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
+            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+            prefixPaddingMs: this.options.prefixPaddingMs,
+            silenceDurationMs: this.options.silenceDurationMs,
+          },
+        },
       },
       callbacks: {
         onopen: () => {
-          console.log(`[Gemini] Connected (${this.options.model}, voice=${this.options.voice})`);
+          console.log(
+            `[Gemini] Connected (${this.options.model}, voice=${this.options.voice}, interrupt=${this.options.allowInterruption}, silenceMs=${this.options.silenceDurationMs})`,
+          );
         },
         onmessage: (message: LiveServerMessage) => {
           this.handleMessage(message);

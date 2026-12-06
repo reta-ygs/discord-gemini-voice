@@ -72,7 +72,23 @@ export interface AppConfig {
   geminiApiKey: string;
   geminiModel: string;
   defaultVoice: GeminiVoice;
+  allowInterruption: boolean;
+  silenceDurationMs: number;
+  prefixPaddingMs: number;
   autoLeaveSeconds: number;
+}
+
+function parseBoolEnv(value: string | undefined, defaultValue: boolean): boolean {
+  if (value === undefined || value.trim() === '') return defaultValue;
+  const normalized = value.trim().toLowerCase();
+  if (['1', 'true', 'yes', 'on'].includes(normalized)) return true;
+  if (['0', 'false', 'no', 'off'].includes(normalized)) return false;
+  return defaultValue;
+}
+
+function parseIntEnv(value: string | undefined, defaultValue: number, min: number): number {
+  const parsed = Number.parseInt(value ?? '', 10);
+  return Number.isFinite(parsed) && parsed >= min ? parsed : defaultValue;
 }
 
 export function loadConfig(): AppConfig {
@@ -91,16 +107,20 @@ export function loadConfig(): AppConfig {
     ? (rawVoice as GeminiVoice)
     : 'Aoede';
 
-  const autoLeaveRaw = Number.parseInt(process.env.AUTO_LEAVE_SECONDS ?? '15', 10);
-  const autoLeaveSeconds = Number.isFinite(autoLeaveRaw) && autoLeaveRaw >= 0 ? autoLeaveRaw : 15;
+  const autoLeaveSeconds = parseIntEnv(process.env.AUTO_LEAVE_SECONDS, 15, 0);
+  const allowInterruption = parseBoolEnv(process.env.GEMINI_ALLOW_INTERRUPTION, false);
+  const silenceDurationMs = parseIntEnv(process.env.GEMINI_SILENCE_DURATION_MS, 1000, 100);
+  const prefixPaddingMs = parseIntEnv(process.env.GEMINI_PREFIX_PADDING_MS, 250, 0);
 
   return {
     discordToken,
     discordGuildId: process.env.DISCORD_GUILD_ID?.trim() || undefined,
     geminiApiKey,
-    geminiModel:
-      process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash-native-audio-preview-12-2025',
+    geminiModel: process.env.GEMINI_MODEL?.trim() || 'gemini-4-live',
     defaultVoice,
+    allowInterruption,
+    silenceDurationMs,
+    prefixPaddingMs,
     autoLeaveSeconds,
   };
 }
