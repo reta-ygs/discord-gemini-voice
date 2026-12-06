@@ -6,10 +6,15 @@ const FRAME_BYTES_16K_MONO = 640;
 // 1 frame at 16kHz mono (320 samples) = 960 stereo frames at 48kHz = 3840 bytes
 const FRAME_BYTES_48K_STEREO = 3840;
 
-function makeStereo48kBuffer(sampleValue: number, byteLength = FRAME_BYTES_48K_STEREO): Buffer {
+function makeStereo48kBuffer(
+  leftSample: number,
+  rightSample = leftSample,
+  byteLength = FRAME_BYTES_48K_STEREO,
+): Buffer {
   const buf = Buffer.alloc(byteLength);
-  for (let offset = 0; offset + 2 <= byteLength; offset += 2) {
-    buf.writeInt16LE(sampleValue, offset);
+  for (let offset = 0; offset + 4 <= byteLength; offset += 4) {
+    buf.writeInt16LE(leftSample, offset);
+    buf.writeInt16LE(rightSample, offset + 2);
   }
   return buf;
 }
@@ -28,8 +33,8 @@ describe('MultiSpeakerMixer', () => {
     const mixer = new MultiSpeakerMixer((frame) => frames.push(frame), 40);
     mixer.start();
 
-    mixer.pushUserPcm48kStereo('user-a', makeStereo48kBuffer(1000));
-    mixer.pushUserPcm48kStereo('user-b', makeStereo48kBuffer(2500));
+    mixer.pushUserPcm48kStereo('user-a', makeStereo48kBuffer(600, 1400)); // downmix avg = 1000
+    mixer.pushUserPcm48kStereo('user-b', makeStereo48kBuffer(2000, 3000)); // downmix avg = 2500
 
     vi.advanceTimersByTime(FRAME_INTERVAL_MS);
 
@@ -68,7 +73,7 @@ describe('MultiSpeakerMixer', () => {
     mixer.start();
 
     // 24 bytes at 48kHz stereo -> 2 mono samples (4 bytes)
-    mixer.pushUserPcm48kStereo('user-a', makeStereo48kBuffer(800, 24));
+    mixer.pushUserPcm48kStereo('user-a', makeStereo48kBuffer(800, 800, 24));
     vi.advanceTimersByTime(FRAME_INTERVAL_MS);
 
     expect(frames).toHaveLength(1);
