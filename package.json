@@ -13,7 +13,7 @@
   "dependencies": {
     "@discordjs/voice": "^0.19.0",
     "@google/genai": "^1.0.0",
-    "@snazzah/davey": "^0.1.10",
+    "@snazzah/davey": "^0.2.0",
     "discord.js": "^14.19.3",
     "dotenv": "^16.5.0",
     "libsodium-wrappers": "^0.8.0",
@@ -24,6 +24,6 @@
     "@types/node": "^22.15.0",
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
-    "vitest": "^3.1.4"
+    "vitest": "^4.0.0"
   }
 }
